@@ -19,7 +19,7 @@ from src.armazenamento import Estado, anexar_historico
 from src.cliente_http import ClienteHTTP, FonteBloqueada
 from src.coletores import COLETORES
 from src.config import Config, ConfigInvalida, Fonte, carregar
-from src.modelos import Oferta, agora
+from src.modelos import Alerta, Oferta, agora
 from src.notificacao import assunto, enviar, formatar, reais
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -121,11 +121,19 @@ def executar(config: Config, pasta_dados: Path, teste: bool = False) -> int:
 
 
 def testar_notificacao() -> int:
-    enviado = enviar(
-        ["Teste do monitor de preços: se isto chegou por e-mail, os avisos estão funcionando."],
-        "Monitor de preços: teste",
+    """Envia um alerta fictício, no mesmo formato dos reais."""
+    oferta = Oferta(
+        produto="TESTE Acer Nitro RTX 4050",
+        loja="Amazon",
+        preco=5799,
+        preco_com_cupom=5399,
+        cupom="R$ 400,00 na página",
+        link="https://www.amazon.com.br",
+        fonte="teste",
+        titulo="Exemplo para conferir o formato do aviso, não é uma oferta real",
     )
-    return 0 if enviado else 1
+    exemplo = Alerta(oferta, 5500, (regras.ABAIXO_DO_ALVO,))
+    return 0 if enviar([formatar(exemplo)], assunto([exemplo])) else 1
 
 
 def main(argumentos: list[str] | None = None) -> int:

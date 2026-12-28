@@ -147,6 +147,15 @@ def test_assunto_destaca_o_melhor_alerta():
     )
 
 
+def test_aviso_de_teste_usa_o_formato_real(monkeypatch):
+    enviados = []
+    monkeypatch.setattr(main, "enviar", lambda textos, titulo: enviados.append((textos, titulo)) or True)
+    assert main.testar_notificacao() == 0
+    textos, titulo = enviados[0]
+    assert titulo == "Promoção: TESTE Acer Nitro RTX 4050, R$ 5.399 (R$ 101 abaixo do alvo)"
+    assert "não é uma oferta real" in textos[0]
+
+
 def test_robots_e_bloqueio_sao_respeitados(monkeypatch):
     class Resposta:
         def __init__(self, status, texto=""):
