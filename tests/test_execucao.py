@@ -51,7 +51,7 @@ def cenario(config, monkeypatch):
 def simular_envio(monkeypatch, sucesso):
     enviados = []
     monkeypatch.setattr(
-        main, "enviar", lambda textos, titulo: enviados.append(textos) or sucesso
+        main, "enviar", lambda alertas: enviados.append(alertas) or sucesso
     )
     return enviados
 
@@ -94,11 +94,11 @@ def test_mensagem_tem_todos_os_campos():
         assert trecho in texto
 
 
-AMBIENTE = {
-    "GITHUB_TOKEN": "token-secreto",
-    "GITHUB_REPOSITORY": "dono/monitor",
-    "GITHUB_REPOSITORY_OWNER": "dono",
-}
+AMBIENTE = {"RESEND_API_KEY": "chave-secreta", "EMAIL_DESTINO": "eu@example.com"}
+
+
+def alerta(preco=5399, titulo="Notebook"):
+    return Alerta(Oferta("LOQ", "Amazon", preco, "https://x/?a=1&b=2", "amazon", titulo), 5500, ("m",))
 
 
 def simular_api(monkeypatch, status):
@@ -114,31 +114,35 @@ def simular_api(monkeypatch, status):
     return pedidos
 
 
-def test_aviso_menciona_so_o_dono(monkeypatch):
-    pedidos = simular_api(monkeypatch, 201)
-    assert notificacao.enviar(["Oferta @outra"], "Título", AMBIENTE) is True
+def test_email_enviado_pelo_resend(monkeypatch):
+    pedidos = simular_api(monkeypatch, 200)
+    assert notificacao.enviar([alerta()], AMBIENTE) is True
     url, dados = pedidos[0]
-    assert url == "https://api.github.com/repos/dono/monitor/issues"
-    assert dados["json"]["title"] == "Título"
-    assert dados["json"]["body"].startswith("@dono\n")
-    assert "@outra" not in dados["json"]["body"]
+    assert url == "https://api.resend.com/emails"
+    assert dados["json"]["to"] == ["eu@example.com"]
+    assert dados["json"]["subject"] == "Promoção: LOQ, R$ 5.399 (R$ 101 abaixo do alvo)"
+    assert "R$ 5.399,00" in dados["json"]["html"] and "R$ 5.399,00" in dados["json"]["text"]
 
 
-def test_falha_no_aviso_nao_interrompe_nem_vaza_o_token(monkeypatch, caplog):
+def test_html_do_anuncio_nao_entra_no_email():
+    corpo = notificacao.corpo_html([alerta(titulo="<script>x</script>")])
+    assert "<script>" not in corpo
+    assert 'href="https://x/?a=1&amp;b=2"' in corpo
+
+
+def test_falha_no_envio_nao_interrompe_nem_vaza_dados(monkeypatch, caplog):
     simular_api(monkeypatch, 403)
     with caplog.at_level(logging.DEBUG):
-        assert notificacao.enviar(["Olá"], "Título", AMBIENTE) is False
-    assert "403" in caplog.text and "token-secreto" not in caplog.text
+        assert notificacao.enviar([alerta()], AMBIENTE) is False
+    assert "403" in caplog.text
+    assert "chave-secreta" not in caplog.text and "eu@example.com" not in caplog.text
 
 
-def test_fora_do_github_nao_envia():
-    assert notificacao.enviar(["Olá"], "Título", {}) is False
+def test_sem_credenciais_nao_envia():
+    assert notificacao.enviar([alerta()], {}) is False
 
 
 def test_assunto_destaca_o_melhor_alerta():
-    def alerta(preco):
-        return Alerta(Oferta("LOQ", "Amazon", preco, "https://x", "amazon", "Notebook"), 5500, ("m",))
-
     assert notificacao.assunto([alerta(5399)]) == "Promoção: LOQ, R$ 5.399 (R$ 101 abaixo do alvo)"
     assert notificacao.assunto([alerta(7799.9)]) == "Promoção: LOQ, R$ 7.799,90 (R$ 2.299,90 acima do alvo)"
     assert notificacao.assunto([alerta(5500)]) == "Promoção: LOQ, R$ 5.500 (igual ao alvo)"
@@ -147,13 +151,12 @@ def test_assunto_destaca_o_melhor_alerta():
     )
 
 
-def test_aviso_de_teste_usa_o_formato_real(monkeypatch):
+def test_email_de_teste_usa_o_formato_real(monkeypatch):
     enviados = []
-    monkeypatch.setattr(main, "enviar", lambda textos, titulo: enviados.append((textos, titulo)) or True)
+    monkeypatch.setattr(main, "enviar", lambda alertas: enviados.append(alertas) or True)
     assert main.testar_notificacao() == 0
-    textos, titulo = enviados[0]
-    assert titulo == "Promoção: TESTE Acer Nitro RTX 4050, R$ 5.399 (R$ 101 abaixo do alvo)"
-    assert "não é uma oferta real" in textos[0]
+    assert notificacao.assunto(enviados[0]).startswith("Promoção: TESTE Acer Nitro RTX 4050, R$ 5.399")
+    assert "não é uma oferta real" in notificacao.formatar(enviados[0][0])
 
 
 def test_robots_e_bloqueio_sao_respeitados(monkeypatch):

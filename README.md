@@ -49,7 +49,7 @@ src/main.py               ponto de entrada
 src/coletores/            um módulo por fonte, todos com o mesmo formato de saída
 src/filtros.py            separa um modelo de outra configuração
 src/alertas.py            regras de disparo
-src/notificacao.py        avisos por issue, que o GitHub envia por e-mail
+src/notificacao.py        montagem e envio do e-mail
 src/cliente_http.py       acesso à web com intervalo e robots.txt
 src/armazenamento.py      histórico e estado
 data/historico.csv        todas as coletas (criado na primeira execução)
@@ -75,17 +75,22 @@ Para rodar os testes automáticos, que não acessam a internet:
 .venv\Scripts\python -m pytest
 ```
 
-## Como os avisos chegam
+## Configurar o e-mail
 
-Cada alerta vira uma issue neste repositório, com menção ao dono, e o GitHub a envia para o e-mail cadastrado na conta. Não há senha para configurar: o GitHub Actions fornece um token temporário a cada execução.
+Os alertas são enviados pelo [Resend](https://resend.com), que tem plano gratuito e não exige domínio próprio quando o destino é o e-mail da própria conta.
 
-Para funcionar em uma cópia do projeto:
+1. Crie a conta no Resend com o e-mail que vai receber os alertas.
+2. Em **API Keys**, crie uma chave com permissão só de envio.
+3. No GitHub, em **Settings > Secrets and variables > Actions**, cadastre:
 
-1. Em **Settings > General > Features**, deixe **Issues** ativado (em forks vem desligado).
-2. Em <https://github.com/settings/notifications>, deixe o e-mail ativado para menções.
-3. Em **Actions > Monitor de preços > Run workflow**, marque a opção de aviso de teste e confira se o e-mail chegou.
+| Secret | Conteúdo |
+|---|---|
+| `RESEND_API_KEY` | chave criada no Resend |
+| `EMAIL_DESTINO` | e-mail da conta do Resend, que recebe os alertas |
 
-As issues são tão visíveis quanto o repositório: em um repositório público, qualquer pessoa vê os alertas.
+4. Em **Actions > Monitor de preços > Run workflow**, marque a opção de e-mail de teste e confira se ele chegou.
+
+As credenciais ficam só nos Secrets e nunca entram no código.
 
 ## Adicionar um produto
 

@@ -2,7 +2,7 @@
 
     python -m src.main                       execução normal
     python -m src.main --teste               mostra no terminal, não envia nem grava
-    python -m src.main --testar-notificacao  cria um aviso de exemplo (só no GitHub Actions)
+    python -m src.main --testar-notificacao  envia um e-mail de exemplo
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from src.cliente_http import ClienteHTTP, FonteBloqueada
 from src.coletores import COLETORES
 from src.config import Config, ConfigInvalida, Fonte, carregar
 from src.modelos import Alerta, Oferta, agora
-from src.notificacao import assunto, enviar, formatar, reais
+from src.notificacao import enviar, formatar, reais
 
 RAIZ = Path(__file__).resolve().parent.parent
 log = logging.getLogger("monitor")
@@ -94,17 +94,16 @@ def executar(config: Config, pasta_dados: Path, teste: bool = False) -> int:
     momento = agora()
     estado = Estado.carregar(pasta_dados / "estado.json")
     alertas = regras.avaliar(ofertas, config.produtos, estado, momento, config.horas_sem_repetir)
-    textos = [formatar(a) for a in alertas]
 
     if teste:
         mostrar(config, resultados)
         print(f"\nAlertas que seriam enviados: {len(alertas)}")
-        for texto in textos:
-            print(f"\n{texto}")
+        for alerta in alertas:
+            print(f"\n{formatar(alerta)}")
         print("\nModo de teste: nada foi enviado nem gravado.")
     else:
         anexar_historico(pasta_dados / "historico.csv", ofertas)
-        entregue = not alertas or enviar(textos, assunto(alertas))
+        entregue = not alertas or enviar(alertas)
         if entregue:
             regras.registrar(ofertas, alertas, estado, momento)
         else:
@@ -133,14 +132,14 @@ def testar_notificacao() -> int:
         titulo="Exemplo para conferir o formato do aviso, não é uma oferta real",
     )
     exemplo = Alerta(oferta, 5500, (regras.ABAIXO_DO_ALVO,))
-    return 0 if enviar([formatar(exemplo)], assunto([exemplo])) else 1
+    return 0 if enviar([exemplo]) else 1
 
 
 def main(argumentos: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Monitor de preços e cupons")
     grupo = parser.add_mutually_exclusive_group()
     grupo.add_argument("--teste", action="store_true", help="roda uma vez sem enviar nem gravar")
-    grupo.add_argument("--testar-notificacao", action="store_true", help="cria um aviso de teste")
+    grupo.add_argument("--testar-notificacao", action="store_true", help="envia um e-mail de teste")
     opcoes = parser.parse_args(argumentos)
 
     # O terminal do Windows pode não usar UTF-8 e quebraria os acentos.

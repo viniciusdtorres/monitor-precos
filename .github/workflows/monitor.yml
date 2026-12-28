@@ -7,13 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       testar_notificacao:
-        description: "Só criar um aviso de teste"
+        description: "Só enviar um e-mail de teste"
         type: boolean
         default: false
 
 permissions:
   contents: write  # salvar histórico e estado
-  issues: write    # criar os avisos
 
 concurrency:
   group: monitor
@@ -24,7 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      GITHUB_TOKEN: ${{ github.token }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      EMAIL_DESTINO: ${{ secrets.EMAIL_DESTINO }}
     steps:
       - uses: actions/checkout@v7
 
@@ -35,7 +35,7 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Criar aviso de teste
+      - name: Enviar e-mail de teste
         if: ${{ inputs.testar_notificacao }}
         run: python -m src.main --testar-notificacao
 
