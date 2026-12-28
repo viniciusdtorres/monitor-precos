@@ -15,11 +15,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from src import alertas as regras
-from src.armazenamento import Estado, anexar_historico
+from src.armazenamento import Estado, anexar_historico, resumir_historico
 from src.cliente_http import ClienteHTTP, FonteBloqueada
 from src.coletores import COLETORES
 from src.config import Config, ConfigInvalida, Fonte, carregar
-from src.modelos import Alerta, Oferta, agora
+from src.modelos import Alerta, Oferta, Resumo, agora, classificar
 from src.notificacao import enviar, formatar, reais
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -70,7 +70,8 @@ def mostrar(config: Config, resultados: list[Resultado]) -> None:
         )
         for o in do_produto:
             cupom = f" [cupom: {o.cupom}]" if o.cupom else ""
-            print(f"  {reais(o.preco_final):>13}  {o.loja} via {o.fonte}{cupom}")
+            faixa = classificar(o.preco_final, produto.preco_alvo)
+            print(f"  {reais(o.preco_final):>13}  {faixa} | {o.loja} via {o.fonte}{cupom}")
             print(f"  {'':>13}  {o.titulo[:100]}")
             print(f"  {'':>13}  {o.link}")
         if not do_produto:
@@ -93,7 +94,12 @@ def executar(config: Config, pasta_dados: Path, teste: bool = False) -> int:
 
     momento = agora()
     estado = Estado.carregar(pasta_dados / "estado.json")
-    alertas = regras.avaliar(ofertas, config.produtos, estado, momento, config.horas_sem_repetir)
+    historico = resumir_historico(
+        pasta_dados / "historico.csv", momento, config.regras.dias_historico
+    )
+    alertas = regras.avaliar(
+        ofertas, config.produtos, estado, momento, config.regras, historico
+    )
 
     if teste:
         mostrar(config, resultados)
@@ -105,7 +111,11 @@ def executar(config: Config, pasta_dados: Path, teste: bool = False) -> int:
         anexar_historico(pasta_dados / "historico.csv", ofertas)
         entregue = not alertas or enviar(alertas)
         if entregue:
-            regras.registrar(ofertas, alertas, estado, momento)
+            # Com erro em alguma fonte, a falta de ofertas não prova falta de estoque.
+            completa = not any(r.erros for r in resultados)
+            encontrados = {o.produto for o in ofertas}
+            faltantes = [p.nome for p in config.produtos if completa and p.nome not in encontrados]
+            regras.registrar(ofertas, alertas, estado, momento, faltantes)
         else:
             # O estado fica como estava, então os alertas serão tentados na próxima hora.
             log.error("%d alerta(s) sem entrega", len(alertas))
@@ -131,7 +141,7 @@ def testar_notificacao() -> int:
         fonte="teste",
         titulo="Exemplo para conferir o formato do aviso, não é uma oferta real",
     )
-    exemplo = Alerta(oferta, 5500, (regras.ABAIXO_DO_ALVO,))
+    exemplo = Alerta(oferta, 5500, (regras.NO_ALVO,), Resumo(5899, 6299, 30))
     return 0 if enviar([exemplo]) else 1
 
 

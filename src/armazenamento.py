@@ -9,8 +9,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
+from statistics import median
+from typing import Any
 
-from src.modelos import Oferta
+from src.modelos import Oferta, Resumo
 
 COLUNAS = [
     "data_hora", "produto", "loja", "preco", "preco_com_cupom",
@@ -37,25 +39,61 @@ def anexar_historico(caminho: Path, ofertas: Iterable[Oferta]) -> None:
             ])
 
 
+def resumir_historico(caminho: Path, agora: datetime, dias: int) -> dict[str, Resumo]:
+    """Mínimo e mediana de cada produto nos últimos dias.
+
+    Usa o melhor preço de cada dia, para que dias com mais anúncios não pesem mais.
+    """
+    if not caminho.exists():
+        return {}
+    limite = agora - timedelta(days=dias)
+    por_dia: dict[str, dict[str, float]] = {}
+    with caminho.open(newline="", encoding="utf-8") as arquivo:
+        for linha in csv.DictReader(arquivo):
+            if datetime.fromisoformat(linha["data_hora"]) < limite:
+                continue
+            melhores = por_dia.setdefault(linha["produto"], {})
+            dia, preco = linha["data_hora"][:10], float(linha["preco_final"])
+            melhores[dia] = min(preco, melhores.get(dia, preco))
+    return {
+        produto: Resumo(min(d.values()), median(d.values()), len(d)) for produto, d in por_dia.items()
+    }
+
+
+def _alertas_atuais(alertas: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Converte o formato antigo, "produto|loja|preço": data."""
+    convertidos: dict[str, dict[str, Any]] = {}
+    for chave, valor in sorted(alertas.items(), key=lambda i: str(i[1])):
+        if isinstance(valor, str):
+            chave, preco = chave.rsplit("|", 1)
+            valor = {"data": valor, "preco": float(preco)}
+        convertidos[chave] = valor
+    return convertidos
+
+
 @dataclass
 class Estado:
     """Memória entre execuções.
 
-    alertas: última notificação de cada produto + loja + preço
-    menores: menor preço já registrado de cada produto
-    cupons:  última vez em que cada produto + loja + cupom foi visto
+    alertas:  data e preço da última notificação de cada produto + loja
+    menores:  menor preço já registrado de cada produto
+    cupons:   última vez em que cada produto + loja + cupom foi visto
+    ausentes: desde quando cada produto está sem nenhuma oferta
     """
 
-    alertas: dict[str, str] = field(default_factory=dict)
+    alertas: dict[str, dict[str, Any]] = field(default_factory=dict)
     menores: dict[str, float] = field(default_factory=dict)
     cupons: dict[str, str] = field(default_factory=dict)
+    ausentes: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def carregar(cls, caminho: Path) -> Estado:
         if not caminho.exists():
             return cls()
         dados = json.loads(caminho.read_text(encoding="utf-8") or "{}")
-        return cls(**{c: dados.get(c, {}) for c in ("alertas", "menores", "cupons")})
+        estado = cls(**{c: dados.get(c, {}) for c in ("alertas", "menores", "cupons", "ausentes")})
+        estado.alertas = _alertas_atuais(estado.alertas)
+        return estado
 
     def salvar(self, caminho: Path, agora: datetime) -> None:
         self._descartar_antigos(agora)
@@ -69,6 +107,7 @@ class Estado:
 
     def _descartar_antigos(self, agora: datetime, dias: int = 30) -> None:
         limite = agora - timedelta(days=dias)
-        for registros in (self.alertas, self.cupons):
-            for chave in [c for c, d in registros.items() if datetime.fromisoformat(d) < limite]:
-                del registros[chave]
+        self.alertas = {
+            c: a for c, a in self.alertas.items() if datetime.fromisoformat(a["data"]) >= limite
+        }
+        self.cupons = {c: d for c, d in self.cupons.items() if datetime.fromisoformat(d) >= limite}

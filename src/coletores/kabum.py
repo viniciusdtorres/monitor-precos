@@ -39,7 +39,11 @@ class ColetorKabum(Coletor):
     @staticmethod
     def _itens(html: str) -> list[dict[str, Any]]:
         try:
-            return ler_next_data(html)["data"]["catalogServer"]["data"]
+            dados = ler_next_data(html)["data"]
+            # Uma busca sem resultado traz só os parâmetros, sem a lista de produtos.
+            if "catalogServer" not in dados and dados.get("type") == "search":
+                return []
+            return dados["catalogServer"]["data"]
         except (KeyError, TypeError) as erro:
             raise LayoutMudou(f"lista de produtos não encontrada ({erro!r})") from erro
 

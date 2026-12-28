@@ -91,3 +91,10 @@ def test_captcha_da_amazon_conta_como_bloqueio(produtos):
 def test_ler_reais():
     assert ler_reais("R$ 5.499,90") == 5499.9
     assert ler_reais("R$ 899") == 899
+
+
+def test_kabum_busca_sem_resultado_nao_e_erro():
+    pagina = '<script id="__NEXT_DATA__">{"props": {"pageProps": {"data": %s}}}</script>'
+    assert ColetorKabum._itens(pagina % '{"type": "search", "params": {}}') == []
+    with pytest.raises(LayoutMudou):
+        ColetorKabum._itens(pagina % "{}")

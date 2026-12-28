@@ -13,7 +13,7 @@ from src import main, notificacao
 from src.cliente_http import ClienteHTTP, FonteBloqueada
 from src.coletores.base import Coletor
 from src.config import ConfigInvalida, Fonte, carregar
-from src.modelos import Alerta, Oferta
+from src.modelos import Alerta, Oferta, Resumo
 
 
 class Boa(Coletor):
@@ -80,6 +80,19 @@ def test_alerta_nao_entregue_e_tentado_de_novo(cenario, tmp_path, monkeypatch):
     assert len(enviados) == 1
 
 
+def test_falta_de_estoque_so_vale_em_coleta_sem_erros(cenario, tmp_path, monkeypatch):
+    simular_envio(monkeypatch, True)
+    monkeypatch.setattr(Boa, "coletar", lambda self, produto: [])
+
+    def ausentes():
+        return json.loads((tmp_path / "estado.json").read_text(encoding="utf-8"))["ausentes"]
+
+    main.executar(cenario, tmp_path)
+    assert ausentes() == {}
+    main.executar(replace(cenario, fontes=cenario.fontes[2:]), tmp_path)
+    assert list(ausentes()) == [cenario.produtos[0].nome]
+
+
 def test_modo_de_teste_nao_envia_nem_grava(cenario, tmp_path, monkeypatch, capsys):
     enviados = simular_envio(monkeypatch, True)
     assert main.executar(cenario, tmp_path, teste=True) == 0
@@ -92,6 +105,14 @@ def test_mensagem_tem_todos_os_campos():
     texto = notificacao.formatar(Alerta(oferta, 5500, ("cupom novo",)))
     for trecho in ("LOQ", "Amazon", "R$ 5.899,00", "NOTE", "R$ 5.399,90", "R$ 100,10 abaixo", "https://x"):
         assert trecho in texto
+
+
+def test_mensagem_mostra_classificacao_e_historico():
+    com_historico = replace(alerta(), historico=Resumo(5300, 6100, 12))
+    trecho = "mínimo R$ 5.300,00, mediana R$ 6.100,00 (12 dias de registro)"
+    for texto in (notificacao.formatar(com_historico), notificacao.corpo_html([com_historico])):
+        assert "Comprar" in texto and trecho in texto
+    assert "Histórico" not in notificacao.formatar(alerta())
 
 
 AMBIENTE = {"RESEND_API_KEY": "chave-secreta", "EMAIL_DESTINO": "eu@example.com"}
@@ -177,6 +198,16 @@ def test_robots_e_bloqueio_sao_respeitados(monkeypatch):
     with pytest.raises(FonteBloqueada, match="403"):
         cliente.obter("https://x.test/publico")
     assert acessos == ["https://x.test/robots.txt", "https://x.test/publico"]
+
+
+def test_config_com_ajuste_desconhecido(tmp_path):
+    arquivo = tmp_path / "config.yaml"
+    arquivo.write_text(
+        "alertas: {horas: 1}\nprodutos: [{nome: A, preco_alvo: 1, buscas: [a], obrigatorias: [a]}]",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigInvalida, match="alertas"):
+        carregar(arquivo)
 
 
 @pytest.mark.parametrize("alvo", ["cinco mil", "0", "null"])

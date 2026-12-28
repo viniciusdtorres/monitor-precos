@@ -14,7 +14,12 @@ coleta:
   idade_maxima_dias: 3         # ignora publicações antigas do Pelando e do Promobit
 
 alertas:
-  horas_sem_repetir: 24
+  horas_sem_repetir: 24          # mesmo produto e loja
+  queda_minima_percentual: 2     # queda extra que gera novo aviso antes desse prazo
+  horas_sem_estoque: 24          # tempo sem ofertas para o retorno contar como novidade
+  dias_historico: 90
+  dias_minimos_mediana: 7        # antes disso a mediana diz pouco e não gera aviso
+  queda_mediana_percentual: 10
 
 fontes:
   kabum:
@@ -57,28 +62,29 @@ excluir_sempre:
   - mostruario
 
 produtos:
+  # Todos os notebooks exigem 16 GB de RAM e SSD de 512 GB ou mais, escritos no título.
   - nome: Lenovo LOQ RTX 4050
     preco_alvo: 5500
     buscas: [lenovo loq rtx 4050]
-    obrigatorias: [loq, i5 | i7, "*hx", 16gb | 24gb | 32gb, rtx 4050]
+    obrigatorias: [loq, i5 | i7, "*hx", 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 4050]
     excluir: [8gb, rtx 3050]
 
   - nome: Lenovo LOQ RTX 3050
     preco_alvo: 4800
     buscas: [lenovo loq rtx 3050]
-    obrigatorias: [loq, i5 | i7, "*hx", 16gb | 24gb | 32gb, rtx 3050]
+    obrigatorias: [loq, i5 | i7, "*hx", 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 3050]
     excluir: [8gb, rtx 4050]
 
   - nome: Acer Nitro RTX 4050
     preco_alvo: 5500
     buscas: [acer nitro rtx 4050]
-    obrigatorias: [nitro, i5 | i7, 16gb | 24gb | 32gb, rtx 4050]
+    obrigatorias: [nitro, i5 | i7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 4050]
     excluir: [8gb, rtx 3050]
 
   - nome: Acer Nitro RTX 3050
     preco_alvo: 4500
     buscas: [acer nitro rtx 3050]
-    obrigatorias: [nitro, i5 | i7, 16gb | 24gb | 32gb, rtx 3050]
+    obrigatorias: [nitro, i5 | i7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 3050]
     excluir: [8gb, rtx 4050]
 
   # TUF e Dell atuais usam "Core 5" e "Core 7", nomes novos da Intel para a mesma faixa
@@ -86,26 +92,100 @@ produtos:
   - nome: ASUS TUF RTX 4050
     preco_alvo: 5500
     buscas: [asus tuf rtx 4050]
-    obrigatorias: [tuf, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, rtx 4050]
+    obrigatorias: [tuf, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 4050]
     excluir: [8gb, rtx 3050]
 
   - nome: ASUS TUF RTX 3050
     preco_alvo: 4800
     buscas: [asus tuf rtx 3050]
-    obrigatorias: [tuf, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, rtx 3050]
+    obrigatorias: [tuf, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 3050]
     excluir: [8gb, rtx 4050]
 
   - nome: Dell G15 / Alienware 15 RTX 4050
     preco_alvo: 5500
     buscas: [dell g15 rtx 4050, alienware 15 rtx 4050]
-    obrigatorias: [g15 | alienware 15, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, rtx 4050]
+    obrigatorias: [g15 | alienware 15, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 4050]
     excluir: [8gb, rtx 3050, asus, rog]
 
   - nome: Dell G15 / Alienware 15 RTX 3050
     preco_alvo: 4800
     buscas: [dell g15 rtx 3050, alienware 15 rtx 3050]
-    obrigatorias: [g15 | alienware 15, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, rtx 3050]
+    obrigatorias: [g15 | alienware 15, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 3050]
     excluir: [8gb, rtx 4050, asus, rog]
+
+  # Placas superiores, com o mesmo alvo da RTX 4050: avisam quando custarem o mesmo.
+  # Elas têm 8 GB de memória de vídeo, então "8gb" sozinho não pode ser excluído.
+  - nome: Lenovo LOQ RTX 4060
+    preco_alvo: 5500
+    buscas: [lenovo loq rtx 4060]
+    obrigatorias: [loq, i5 | i7, "*hx", 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 4060]
+    excluir: [8gb ram, ram 8gb, 8gb ddr4, 8gb ddr5, rtx 3050, rtx 4050, rtx 5050, rtx 5060]
+
+  - nome: Lenovo LOQ RTX 5050
+    preco_alvo: 5500
+    buscas: [lenovo loq rtx 5050]
+    obrigatorias: [loq, i5 | i7, "*hx", 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 5050]
+    excluir: [8gb ram, ram 8gb, 8gb ddr4, 8gb ddr5, rtx 3050, rtx 4050, rtx 4060, rtx 5060]
+
+  - nome: Lenovo LOQ RTX 5060
+    preco_alvo: 5500
+    buscas: [lenovo loq rtx 5060]
+    obrigatorias: [loq, i5 | i7, "*hx", 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 5060]
+    excluir: [8gb ram, ram 8gb, 8gb ddr4, 8gb ddr5, rtx 3050, rtx 4050, rtx 4060, rtx 5050]
+
+  - nome: Acer Nitro RTX 4060
+    preco_alvo: 5500
+    buscas: [acer nitro rtx 4060]
+    obrigatorias: [nitro, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 4060]
+    excluir: [8gb ram, ram 8gb, 8gb ddr4, 8gb ddr5, rtx 3050, rtx 4050, rtx 5050, rtx 5060]
+
+  - nome: Acer Nitro RTX 5050
+    preco_alvo: 5500
+    buscas: [acer nitro rtx 5050]
+    obrigatorias: [nitro, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 5050]
+    excluir: [8gb ram, ram 8gb, 8gb ddr4, 8gb ddr5, rtx 3050, rtx 4050, rtx 4060, rtx 5060]
+
+  - nome: Acer Nitro RTX 5060
+    preco_alvo: 5500
+    buscas: [acer nitro rtx 5060]
+    obrigatorias: [nitro, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 5060]
+    excluir: [8gb ram, ram 8gb, 8gb ddr4, 8gb ddr5, rtx 3050, rtx 4050, rtx 4060, rtx 5050]
+
+  - nome: ASUS TUF RTX 4060
+    preco_alvo: 5500
+    buscas: [asus tuf rtx 4060]
+    obrigatorias: [tuf, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 4060]
+    excluir: [8gb ram, ram 8gb, 8gb ddr4, 8gb ddr5, rtx 3050, rtx 4050, rtx 5050, rtx 5060]
+
+  - nome: ASUS TUF RTX 5050
+    preco_alvo: 5500
+    buscas: [asus tuf rtx 5050]
+    obrigatorias: [tuf, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 5050]
+    excluir: [8gb ram, ram 8gb, 8gb ddr4, 8gb ddr5, rtx 3050, rtx 4050, rtx 4060, rtx 5060]
+
+  - nome: ASUS TUF RTX 5060
+    preco_alvo: 5500
+    buscas: [asus tuf rtx 5060]
+    obrigatorias: [tuf, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 5060]
+    excluir: [8gb ram, ram 8gb, 8gb ddr4, 8gb ddr5, rtx 3050, rtx 4050, rtx 4060, rtx 5050]
+
+  - nome: Dell G15 / Alienware 15 RTX 4060
+    preco_alvo: 5500
+    buscas: [dell g15 rtx 4060]
+    obrigatorias: [g15 | alienware 15, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 4060]
+    excluir: [8gb ram, ram 8gb, 8gb ddr4, 8gb ddr5, rtx 3050, rtx 4050, rtx 5050, rtx 5060, asus, rog]
+
+  - nome: Dell G15 / Alienware 15 RTX 5050
+    preco_alvo: 5500
+    buscas: [alienware 15 rtx 5050]
+    obrigatorias: [g15 | alienware 15, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 5050]
+    excluir: [8gb ram, ram 8gb, 8gb ddr4, 8gb ddr5, rtx 3050, rtx 4050, rtx 4060, rtx 5060, asus, rog]
+
+  - nome: Dell G15 / Alienware 15 RTX 5060
+    preco_alvo: 5500
+    buscas: [alienware 15 rtx 5060]
+    obrigatorias: [g15 | alienware 15, i5 | i7 | core 5 | core 7, 16gb | 24gb | 32gb, 512gb | 512 ssd | 1tb | 2tb | 4tb, rtx 5060]
+    excluir: [8gb ram, ram 8gb, 8gb ddr4, 8gb ddr5, rtx 3050, rtx 4050, rtx 4060, rtx 5050, asus, rog]
 
   - nome: Monitor ASUS ROG Strix XG27ACSR
     preco_alvo: 1300

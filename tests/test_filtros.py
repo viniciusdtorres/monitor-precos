@@ -34,8 +34,8 @@ def test_filtro_loq(produtos, titulo, esperado):
     [
         ("Acer Nitro RTX 4050", "Notebook Acer Nitro V 15 RTX 4050 i5 16GB 512GB SSD Win 11"),
         ("ASUS TUF RTX 3050", "Notebook ASUS TUF Gaming F16 Intel Core 5, RTX 3050, 16 GB, 512 GB SSD"),
-        ("Dell G15 / Alienware 15 RTX 3050", "Dell G15 5530 i5-13450HX RTX 3050 6GB 16GB RAM"),
-        ("Dell G15 / Alienware 15 RTX 4050", "Notebook Alienware 15, Core 5 210H, 16GB, RTX 4050"),
+        ("Dell G15 / Alienware 15 RTX 3050", "Dell G15 5530 i5-13450HX RTX 3050 6GB 16GB RAM SSD 512GB"),
+        ("Dell G15 / Alienware 15 RTX 4050", "Notebook Alienware 15, Core 5 210H, 16GB, SSD 1TB, RTX 4050"),
         ("Monitor ASUS ROG Strix XG27ACSR", 'Monitor Gamer ASUS ROG Strix 27", QHD - XG27ACSR'),
     ],
 )

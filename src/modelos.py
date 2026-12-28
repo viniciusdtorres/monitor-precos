@@ -41,7 +41,30 @@ class Oferta:
 
 
 @dataclass(frozen=True)
+class Resumo:
+    """Histórico recente de um produto, a partir do melhor preço de cada dia."""
+
+    minimo: float
+    mediana: float
+    dias: int
+
+
+# Limite da diferença em relação ao alvo, em %, para cada classificação.
+_FAIXAS = ((-10, "Oportunidade excepcional"), (0, "Comprar"), (5, "Atenção"), (15, "Monitorar"))
+
+
+def classificar(preco: float, alvo: float) -> str:
+    diferenca = round((preco - alvo) / alvo * 100, 6)
+    return next((nome for limite, nome in _FAIXAS if diferenca <= limite), "Acima do orçamento")
+
+
+@dataclass(frozen=True)
 class Alerta:
     oferta: Oferta
     preco_alvo: float
     motivos: tuple[str, ...]
+    historico: Resumo | None = None
+
+    @property
+    def classificacao(self) -> str:
+        return classificar(self.oferta.preco_final, self.preco_alvo)

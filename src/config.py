@@ -36,6 +36,18 @@ class Fonte:
 
 
 @dataclass(frozen=True)
+class Regras:
+    """Ajustes dos alertas; os nomes são os mesmos da seção `alertas` do config.yaml."""
+
+    horas_sem_repetir: float = 24
+    queda_minima_percentual: float = 2
+    horas_sem_estoque: float = 24
+    dias_historico: int = 90
+    dias_minimos_mediana: int = 7
+    queda_mediana_percentual: float = 10
+
+
+@dataclass(frozen=True)
 class Config:
     produtos: tuple[Produto, ...]
     fontes: tuple[Fonte, ...]
@@ -43,7 +55,7 @@ class Config:
     intervalo_segundos: float
     timeout_segundos: float
     idade_maxima_dias: int
-    horas_sem_repetir: float
+    regras: Regras
 
 
 def _textos(dados: dict[str, Any], campo: str, nome: str, exigir: bool) -> tuple[str, ...]:
@@ -67,6 +79,13 @@ def _produto(dados: dict[str, Any], excluir_sempre: tuple[str, ...]) -> Produto:
         obrigatorias=_textos(dados, "obrigatorias", nome, exigir=True),
         excluir=_textos(dados, "excluir", nome, exigir=False) + excluir_sempre,
     )
+
+
+def _regras(dados: dict[str, Any]) -> Regras:
+    try:
+        return Regras(**dados)
+    except TypeError as erro:
+        raise ConfigInvalida(f"seção 'alertas': {erro}") from erro
 
 
 def carregar(caminho: Path) -> Config:
@@ -95,5 +114,5 @@ def carregar(caminho: Path) -> Config:
         intervalo_segundos=float(coleta.get("intervalo_segundos", 3)),
         timeout_segundos=float(coleta.get("timeout_segundos", 30)),
         idade_maxima_dias=int(coleta.get("idade_maxima_dias", 3)),
-        horas_sem_repetir=float((dados.get("alertas") or {}).get("horas_sem_repetir", 24)),
+        regras=_regras(dados.get("alertas") or {}),
     )

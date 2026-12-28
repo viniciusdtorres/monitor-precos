@@ -13,7 +13,7 @@ from html import escape
 
 import requests
 
-from src.modelos import Alerta
+from src.modelos import Alerta, Resumo
 
 log = logging.getLogger(__name__)
 
@@ -33,10 +33,16 @@ def _diferenca(alerta: Alerta) -> str:
     return f"{reais(abs(valor))} {'abaixo' if valor < 0 else 'acima'} do alvo"
 
 
+def _historico(resumo: Resumo) -> str:
+    dias = "1 dia" if resumo.dias == 1 else f"{resumo.dias} dias"
+    return f"mínimo {reais(resumo.minimo)}, mediana {reais(resumo.mediana)} ({dias} de registro)"
+
+
 def formatar(alerta: Alerta) -> str:
     o = alerta.oferta
     linhas = [
         f"{o.produto} ({', '.join(alerta.motivos)})",
+        f"Classificação: {alerta.classificacao}",
         f"Anúncio: {o.titulo}",
         f"Loja: {o.loja}",
         f"Preço: {reais(o.preco) if o.preco is not None else 'só informado com cupom'}",
@@ -45,6 +51,8 @@ def formatar(alerta: Alerta) -> str:
         f"Diferença: {_diferenca(alerta)} ({reais(alerta.preco_alvo)})",
         f"Link: {o.link}",
     ]
+    if alerta.historico:
+        linhas.insert(-1, f"Histórico: {_historico(alerta.historico)}")
     return "\n".join(linhas)
 
 
@@ -65,14 +73,17 @@ def _cartao(alerta: Alerta) -> str:
     linhas = [("Loja", o.loja), ("Cupom", o.cupom or "nenhum"), ("Seu alvo", reais(alerta.preco_alvo))]
     if o.preco is not None and o.preco != o.preco_final:
         linhas.insert(1, ("Preço sem cupom", reais(o.preco)))
+    if alerta.historico:
+        linhas.append(("Histórico", _historico(alerta.historico)))
     detalhes = "".join(
-        f'<tr><td style="padding:4px 16px 4px 0;color:#6b7280">{nome}</td>'
+        f'<tr><td style="padding:4px 16px 4px 0;color:#6b7280;vertical-align:top">{nome}</td>'
         f'<td style="padding:4px 0;color:#111827">{escape(valor)}</td></tr>'
         for nome, valor in linhas
     )
-    cor = "#15803d" if o.preco_final < alerta.preco_alvo else "#b45309"
+    cor = "#15803d" if o.preco_final <= alerta.preco_alvo else "#b45309"
     return f"""
 <div style="background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:24px;margin:0 0 16px">
+  <div style="font-size:15px;font-weight:bold;color:{cor}">{alerta.classificacao}</div>
   <div style="font-size:13px;color:#6b7280">{escape(", ".join(alerta.motivos).capitalize())}</div>
   <div style="font-size:20px;font-weight:bold;color:#111827;margin:4px 0 12px">{escape(o.produto)}</div>
   <div style="font-size:32px;font-weight:bold;color:#111827">{reais(o.preco_final)}</div>

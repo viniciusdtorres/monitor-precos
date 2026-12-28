@@ -7,15 +7,29 @@ Acompanha de hora em hora o preço de notebooks gamer (e de um monitor) em lojas
 1. Busca cada produto nas fontes ativas e descarta anúncios de outra configuração.
 2. Guarda todas as ofertas encontradas em `data/historico.csv`.
 3. Avisa quando:
-   - o preço final, já com cupom, fica abaixo do preço-alvo;
-   - aparece o menor preço já registrado para o modelo;
-   - surge um cupom novo que reduz o preço final.
-4. Não repete o mesmo alerta (produto, loja e preço) em menos de 24 horas.
+   - o preço final, já com cupom, chega ao preço-alvo ou fica abaixo dele;
+   - aparece o menor preço já registrado para o modelo, ou o menor dos últimos 90 dias;
+   - o preço fica 10% ou mais abaixo da mediana de 90 dias, depois de 7 dias de registros;
+   - surge um cupom novo que reduz o preço final;
+   - um modelo volta ao estoque depois de 24 horas sem nenhuma oferta.
+4. Não repete o alerta do mesmo produto e loja em menos de 24 horas, a não ser que o preço caia mais 2%, um cupom novo o reduza ou o produto volte ao estoque.
+5. Classifica cada oferta em relação ao alvo:
+
+| Classificação | Preço final |
+|---|---|
+| Oportunidade excepcional | 10% ou mais abaixo do alvo |
+| Comprar | até o alvo |
+| Atenção | até 5% acima |
+| Monitorar | até 15% acima |
+| Acima do orçamento | mais de 15% acima |
+
+Os prazos e percentuais dos alertas ficam na seção `alertas` do `config.yaml`. As faixas de classificação ficam em `src/modelos.py`.
 
 Exemplo de mensagem:
 
 ```
 Acer Nitro RTX 4050 (cupom novo)
+Classificação: Acima do orçamento
 Anúncio: Notebook Acer Nitro V 15 RTX 4050 i7 16GB 512GB SSD Win 11 ANV15-52-77BG
 Loja: Amazon
 Preço: R$ 8.199,00
@@ -67,7 +81,7 @@ python -m venv .venv
 .venv\Scripts\python -m src.main --teste
 ```
 
-O modo `--teste` faz uma coleta real e mostra tudo no terminal, sem enviar nem gravar nada. Leva cerca de um minuto.
+O modo `--teste` faz uma coleta real e mostra tudo no terminal, sem enviar nem gravar nada. Leva cerca de dois minutos.
 
 Para rodar os testes automáticos, que não acessam a internet:
 
@@ -97,11 +111,11 @@ As credenciais ficam só nos Secrets e nunca entram no código.
 Acrescente um bloco em `produtos`, no `config.yaml`:
 
 ```yaml
-  - nome: Lenovo LOQ RTX 5050
-    preco_alvo: 6000
-    buscas: [lenovo loq rtx 5050]
-    obrigatorias: [loq, i5 | i7, 16gb | 24gb | 32gb, rtx 5050]
-    excluir: [rtx 4050]
+  - nome: Lenovo Legion RTX 5060
+    preco_alvo: 8000
+    buscas: [lenovo legion rtx 5060]
+    obrigatorias: [legion, i5 | i7, 16gb | 24gb | 32gb, 512gb | 1tb, rtx 5060]
+    excluir: [rtx 5050]
 ```
 
 - Todas as `obrigatorias` precisam aparecer no título; `|` significa "ou" e `*` substitui letras e números.
@@ -113,12 +127,14 @@ Depois rode o modo `--teste` para ver o que passa pelo filtro. Para desligar uma
 ## Consumo do GitHub Actions
 
 - **Repositório público:** os executores padrão são gratuitos.
-- **Repositório privado:** o plano gratuito inclui o equivalente a 2.000 minutos por mês em Linux. São cerca de 730 execuções por mês; estimando 2 minutos cada, dá perto de 1.500 minutos. Cabe, mas com pouca folga para outros projetos.
+- **Repositório privado:** o plano gratuito inclui o equivalente a 2.000 minutos por mês em Linux. São cerca de 730 execuções por mês; estimando de 2 a 3 minutos cada, dá entre 1.500 e 2.200 minutos, o que pode passar do limite.
 
 ## Limitações
 
-- O filtro lê só o título. Um anúncio que não informa a memória ou a placa de vídeo é descartado, mesmo que sirva.
+- O filtro lê só o título. Um anúncio que não informa a memória, o SSD ou a placa de vídeo é descartado, mesmo que sirva.
 - As lojas podem mudar as páginas ou passar a bloquear os servidores do GitHub. O erro aparece no registro da execução, e as outras fontes continuam.
+- O histórico é por modelo e placa de vídeo, não pelo código exato do fabricante. Mínimo e mediana usam o melhor preço de cada dia.
+- "Voltou ao estoque" significa que o modelo reapareceu nas buscas das fontes ativas.
 - O preço não inclui frete, e cupons podem ter condições próprias. Confira no carrinho.
 - No Pelando e no Promobit, se ativados, o preço é o informado por quem publicou, normalmente sem o valor original.
 - O Promobit mostra só as publicações mais recentes de cada categoria.
