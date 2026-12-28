@@ -1,22 +1,22 @@
-"""Envio por e-mail (Gmail).
+"""Avisos por issue do GitHub, que o próprio GitHub encaminha por e-mail.
 
-As credenciais vêm só de variáveis de ambiente. Os erros são registrados apenas pelo
-tipo, porque os registros do GitHub Actions são públicos em repositórios públicos.
+Não exige senha: o GitHub Actions fornece um token temporário a cada execução. A issue
+menciona o dono do repositório, e a menção é o que dispara o e-mail.
 """
 
 from __future__ import annotations
 
 import logging
 import os
-import smtplib
 from collections.abc import Mapping
-from email.message import EmailMessage
+
+import requests
 
 from src.modelos import Alerta
 
 log = logging.getLogger(__name__)
 
-EXIGIDAS = ("EMAIL_REMETENTE", "EMAIL_SENHA_APP")
+EXIGIDAS = ("GITHUB_TOKEN", "GITHUB_REPOSITORY", "GITHUB_REPOSITORY_OWNER")
 
 
 def reais(valor: float) -> str:
@@ -42,29 +42,39 @@ def formatar(alerta: Alerta) -> str:
     return "\n".join(linhas)
 
 
-def enviar_email(textos: list[str], assunto: str, ambiente: Mapping[str, str]) -> None:
-    remetente = ambiente["EMAIL_REMETENTE"]
-    mensagem = EmailMessage()
-    mensagem["Subject"] = assunto
-    mensagem["From"] = remetente
-    mensagem["To"] = ambiente.get("EMAIL_DESTINO") or remetente
-    mensagem.set_content("\n\n".join(textos))
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as servidor:
-        # O Google mostra a senha de app com espaços, que não fazem parte dela.
-        servidor.login(remetente, ambiente["EMAIL_SENHA_APP"].replace(" ", ""))
-        servidor.send_message(mensagem)
+def assunto(alertas: list[Alerta]) -> str:
+    """Título curto, que também vira o assunto do e-mail."""
+    o = alertas[0].oferta
+    titulo = f"{o.produto}: {reais(o.preco_final)} ({o.loja})"
+    return titulo if len(alertas) == 1 else f"{titulo} e mais {len(alertas) - 1}"
 
 
-def enviar(textos: list[str], assunto: str, ambiente: Mapping[str, str] | None = None) -> bool:
-    """Envia o e-mail e diz se deu certo, sem interromper a execução em caso de erro."""
+def criar_issue(textos: list[str], titulo: str, ambiente: Mapping[str, str]) -> None:
+    # O texto dos anúncios vem de fora: sem isto, um "@nome" notificaria outra pessoa.
+    conteudo = "\n\n---\n\n".join(textos).replace("@", "@\u200b")
+    resposta = requests.post(
+        f"https://api.github.com/repos/{ambiente['GITHUB_REPOSITORY']}/issues",
+        headers={
+            "Authorization": f"Bearer {ambiente['GITHUB_TOKEN']}",
+            "Accept": "application/vnd.github+json",
+        },
+        json={"title": titulo, "body": f"@{ambiente['GITHUB_REPOSITORY_OWNER']}\n\n{conteudo}"},
+        timeout=30,
+    )
+    resposta.raise_for_status()
+
+
+def enviar(textos: list[str], titulo: str, ambiente: Mapping[str, str] | None = None) -> bool:
+    """Cria o aviso e diz se deu certo, sem interromper a execução em caso de erro."""
     ambiente = os.environ if ambiente is None else ambiente
     if not all(ambiente.get(v) for v in EXIGIDAS):
-        log.warning("e-mail não configurado (faltam %s)", " ou ".join(EXIGIDAS))
+        log.warning("aviso não enviado: o envio só funciona dentro do GitHub Actions")
         return False
     try:
-        enviar_email(textos, assunto, ambiente)
-    except Exception as erro:  # o histórico ainda precisa ser salvo
-        log.error("falha no envio do e-mail: %s", type(erro).__name__)
+        criar_issue(textos, titulo, ambiente)
+    except requests.RequestException as erro:  # o histórico ainda precisa ser salvo
+        status = getattr(erro.response, "status_code", "sem resposta")
+        log.error("falha ao criar o aviso: %s (%s)", type(erro).__name__, status)
         return False
-    log.info("e-mail enviado")
+    log.info("aviso criado no GitHub")
     return True

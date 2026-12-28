@@ -49,7 +49,7 @@ src/main.py               ponto de entrada
 src/coletores/            um módulo por fonte, todos com o mesmo formato de saída
 src/filtros.py            separa um modelo de outra configuração
 src/alertas.py            regras de disparo
-src/notificacao.py        envio do e-mail
+src/notificacao.py        avisos por issue, que o GitHub envia por e-mail
 src/cliente_http.py       acesso à web com intervalo e robots.txt
 src/armazenamento.py      histórico e estado
 data/historico.csv        todas as coletas (criado na primeira execução)
@@ -75,19 +75,17 @@ Para rodar os testes automáticos, que não acessam a internet:
 .venv\Scripts\python -m pytest
 ```
 
-## Configurar o e-mail
+## Como os avisos chegam
 
-As credenciais ficam só em variáveis de ambiente. No GitHub, cadastre em **Settings > Secrets and variables > Actions**:
+Cada alerta vira uma issue neste repositório, com menção ao dono, e o GitHub a envia para o e-mail cadastrado na conta. Não há senha para configurar: o GitHub Actions fornece um token temporário a cada execução.
 
-| Secret | Conteúdo |
-|---|---|
-| `EMAIL_REMETENTE` | endereço do Gmail que envia |
-| `EMAIL_SENHA_APP` | senha de app de 16 letras (não é a senha normal da conta) |
-| `EMAIL_DESTINO` | quem recebe; opcional, o padrão é o próprio remetente |
+Para funcionar em uma cópia do projeto:
 
-Para criar a senha de app, ative a verificação em duas etapas e acesse <https://myaccount.google.com/apppasswords>.
+1. Em **Settings > General > Features**, deixe **Issues** ativado (em forks vem desligado).
+2. Em <https://github.com/settings/notifications>, deixe o e-mail ativado para menções.
+3. Em **Actions > Monitor de preços > Run workflow**, marque a opção de aviso de teste e confira se o e-mail chegou.
 
-Para conferir o envio, abra **Actions > Monitor de preços > Run workflow** e marque a opção de e-mail de teste.
+As issues são tão visíveis quanto o repositório: em um repositório público, qualquer pessoa vê os alertas.
 
 ## Adicionar um produto
 

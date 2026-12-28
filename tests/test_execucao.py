@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+import requests
 
 from src import main, notificacao
 from src.cliente_http import ClienteHTTP, FonteBloqueada
@@ -50,7 +51,7 @@ def cenario(config, monkeypatch):
 def simular_envio(monkeypatch, sucesso):
     enviados = []
     monkeypatch.setattr(
-        main, "enviar", lambda textos, assunto: enviados.append(textos) or sucesso
+        main, "enviar", lambda textos, titulo: enviados.append(textos) or sucesso
     )
     return enviados
 
@@ -94,48 +95,50 @@ def test_mensagem_tem_todos_os_campos():
 
 
 AMBIENTE = {
-    "EMAIL_REMETENTE": "a@example.com",
-    "EMAIL_SENHA_APP": "abcd efgh",
+    "GITHUB_TOKEN": "token-secreto",
+    "GITHUB_REPOSITORY": "dono/monitor",
+    "GITHUB_REPOSITORY_OWNER": "dono",
 }
 
 
-class SmtpFalso:
-    enviados: list = []
+def simular_api(monkeypatch, status):
+    pedidos = []
 
-    def __init__(self, *args, **kwargs):
-        pass
+    def post(url, **dados):
+        pedidos.append((url, dados))
+        resposta = requests.Response()
+        resposta.status_code = status
+        return resposta
 
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        return False
-
-    def login(self, usuario, senha):
-        assert (usuario, senha) == ("a@example.com", "abcdefgh")
-
-    def send_message(self, mensagem):
-        self.enviados.append(mensagem)
+    monkeypatch.setattr(notificacao.requests, "post", post)
+    return pedidos
 
 
-def test_email_enviado_ao_proprio_remetente(monkeypatch):
-    monkeypatch.setattr(notificacao.smtplib, "SMTP_SSL", SmtpFalso)
-    assert notificacao.enviar(["Olá"], "Assunto", AMBIENTE) is True
-    assert SmtpFalso.enviados[0]["To"] == "a@example.com"
+def test_aviso_menciona_so_o_dono(monkeypatch):
+    pedidos = simular_api(monkeypatch, 201)
+    assert notificacao.enviar(["Oferta @outra"], "Título", AMBIENTE) is True
+    url, dados = pedidos[0]
+    assert url == "https://api.github.com/repos/dono/monitor/issues"
+    assert dados["json"]["title"] == "Título"
+    assert dados["json"]["body"].startswith("@dono\n")
+    assert "@outra" not in dados["json"]["body"]
 
 
-def test_falha_no_envio_nao_vaza_a_senha(monkeypatch, caplog):
-    def falhar(*args, **kwargs):
-        raise ConnectionError("login recusado: abcdefgh abcd efgh")
-
-    monkeypatch.setattr(notificacao.smtplib, "SMTP_SSL", falhar)
+def test_falha_no_aviso_nao_interrompe_nem_vaza_o_token(monkeypatch, caplog):
+    simular_api(monkeypatch, 403)
     with caplog.at_level(logging.DEBUG):
-        assert notificacao.enviar(["Olá"], "Assunto", AMBIENTE) is False
-    assert "abcd" not in caplog.text
+        assert notificacao.enviar(["Olá"], "Título", AMBIENTE) is False
+    assert "403" in caplog.text and "token-secreto" not in caplog.text
 
 
-def test_sem_credenciais_nao_envia():
-    assert notificacao.enviar(["Olá"], "Assunto", {}) is False
+def test_fora_do_github_nao_envia():
+    assert notificacao.enviar(["Olá"], "Título", {}) is False
+
+
+def test_assunto_resume_os_alertas():
+    alerta = Alerta(Oferta("LOQ", "Amazon", 5400, "https://x", "amazon", "Notebook"), 5500, ("m",))
+    assert notificacao.assunto([alerta]) == "LOQ: R$ 5.400,00 (Amazon)"
+    assert notificacao.assunto([alerta, alerta]) == "LOQ: R$ 5.400,00 (Amazon) e mais 1"
 
 
 def test_robots_e_bloqueio_sao_respeitados(monkeypatch):

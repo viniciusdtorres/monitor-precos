@@ -2,7 +2,7 @@
 
     python -m src.main                       execução normal
     python -m src.main --teste               mostra no terminal, não envia nem grava
-    python -m src.main --testar-notificacao  envia um e-mail de exemplo
+    python -m src.main --testar-notificacao  cria um aviso de exemplo (só no GitHub Actions)
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from src.cliente_http import ClienteHTTP, FonteBloqueada
 from src.coletores import COLETORES
 from src.config import Config, ConfigInvalida, Fonte, carregar
 from src.modelos import Oferta, agora
-from src.notificacao import enviar, formatar, reais
+from src.notificacao import assunto, enviar, formatar, reais
 
 RAIZ = Path(__file__).resolve().parent.parent
 log = logging.getLogger("monitor")
@@ -104,7 +104,7 @@ def executar(config: Config, pasta_dados: Path, teste: bool = False) -> int:
         print("\nModo de teste: nada foi enviado nem gravado.")
     else:
         anexar_historico(pasta_dados / "historico.csv", ofertas)
-        entregue = not alertas or enviar(textos, _assunto(len(alertas)))
+        entregue = not alertas or enviar(textos, assunto(alertas))
         if entregue:
             regras.registrar(ofertas, alertas, estado, momento)
         else:
@@ -120,13 +120,9 @@ def executar(config: Config, pasta_dados: Path, teste: bool = False) -> int:
     return 0
 
 
-def _assunto(quantidade: int) -> str:
-    return f"Monitor de preços: {quantidade} alerta{'s' if quantidade > 1 else ''}"
-
-
 def testar_notificacao() -> int:
     enviado = enviar(
-        ["Teste do monitor de preços: se você leu isto, o e-mail está funcionando."],
+        ["Teste do monitor de preços: se isto chegou por e-mail, os avisos estão funcionando."],
         "Monitor de preços: teste",
     )
     return 0 if enviado else 1
@@ -136,7 +132,7 @@ def main(argumentos: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Monitor de preços e cupons")
     grupo = parser.add_mutually_exclusive_group()
     grupo.add_argument("--teste", action="store_true", help="roda uma vez sem enviar nem gravar")
-    grupo.add_argument("--testar-notificacao", action="store_true", help="envia um e-mail de teste")
+    grupo.add_argument("--testar-notificacao", action="store_true", help="cria um aviso de teste")
     opcoes = parser.parse_args(argumentos)
 
     # O terminal do Windows pode não usar UTF-8 e quebraria os acentos.
