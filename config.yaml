@@ -21,10 +21,13 @@ fontes:
     ativa: true
   amazon:
     ativa: true
+  # Funcionam a partir de um computador doméstico, mas recusam os servidores do GitHub.
   pelando:
-    ativa: true
+    ativa: false
+    motivo: "responde 403 aos servidores do GitHub Actions"
   promobit:
-    ativa: true
+    ativa: false
+    motivo: "responde 403 aos servidores do GitHub Actions"
     # A busca do Promobit não é legível sem navegador; estas páginas de categoria são.
     paginas:
       - https://www.promobit.com.br/promocoes/notebook-gamer/s/

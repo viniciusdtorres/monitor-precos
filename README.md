@@ -16,30 +16,30 @@ Exemplo de mensagem:
 
 ```
 Acer Nitro RTX 4050 (cupom novo)
-Anúncio: Notebook Acer Nitro V15, i5-13420H, RTX 4050, 16GB RAM, 512GB SSD
+Anúncio: Notebook Acer Nitro V 15 RTX 4050 i7 16GB 512GB SSD Win 11 ANV15-52-77BG
 Loja: Amazon
-Preço: só informado com cupom
-Cupom: NOTE400
-Preço final: R$ 5.899,00
-Diferença para o alvo: R$ 399,00 acima (alvo R$ 5.500,00)
-Link: https://www.pelando.com.br/d/...
+Preço: R$ 8.199,00
+Cupom: R$ 400,00 na página
+Preço final: R$ 7.799,00
+Diferença para o alvo: R$ 2.299,00 acima (alvo R$ 5.500,00)
+Link: https://www.amazon.com.br/dp/B0B8Z8LHKX
 ```
 
 ## Fontes
 
-Testadas em 28/12/2026, a partir de um computador doméstico no Brasil.
+Testadas em 28/12/2026, a partir de um computador doméstico no Brasil e dos servidores do GitHub Actions.
 
 | Fonte | Situação | Observação |
 |---|---|---|
 | KaBuM! | ativa | preço no Pix, inclusive de campanhas |
 | Amazon BR | ativa | preço no Pix e cupons mostrados na busca |
-| Pelando | ativa | publicações dos últimos 3 dias, com cupom |
-| Promobit | ativa | páginas de categoria, pois a busca exige navegador |
+| Pelando | desativada | funciona em casa, mas responde 403 ao GitHub Actions |
+| Promobit | desativada | funciona em casa, mas responde 403 ao GitHub Actions |
 | Mercado Livre | desativada | a API de busca responde 403 e o site pede verificação de conta |
 | Magalu | desativada | responde 403 a acesso automatizado |
 | Casas Bahia | desativada | responde 403 a acesso automatizado |
 
-O projeto não contorna bloqueios. Ele se identifica no user-agent, respeita o `robots.txt`, espera 3 segundos entre requisições à mesma loja e para de insistir quando recebe uma recusa. Ofertas do Mercado Livre, da Magalu e da Casas Bahia ainda podem aparecer quando alguém as publica no Pelando ou no Promobit.
+O projeto não contorna bloqueios. Ele se identifica no user-agent, respeita o `robots.txt`, espera 3 segundos entre requisições à mesma loja e para de insistir quando recebe uma recusa. Os coletores do Pelando e do Promobit estão prontos e testados: quem rodar o monitor no próprio computador pode ativá-los com `ativa: true` no `config.yaml`.
 
 ## Estrutura
 
@@ -115,9 +115,9 @@ Depois rode o modo `--teste` para ver o que passa pelo filtro. Para desligar uma
 ## Limitações
 
 - O filtro lê só o título. Um anúncio que não informa a memória ou a placa de vídeo é descartado, mesmo que sirva.
-- As lojas podem mudar as páginas ou bloquear os servidores do GitHub, mesmo aceitando acessos domésticos. O erro aparece no registro da execução, e as outras fontes continuam.
+- As lojas podem mudar as páginas ou passar a bloquear os servidores do GitHub. O erro aparece no registro da execução, e as outras fontes continuam.
 - O preço não inclui frete, e cupons podem ter condições próprias. Confira no carrinho.
-- No Pelando e no Promobit, o preço é o informado por quem publicou, normalmente sem o valor original.
+- No Pelando e no Promobit, se ativados, o preço é o informado por quem publicou, normalmente sem o valor original.
 - O Promobit mostra só as publicações mais recentes de cada categoria.
 - O GitHub pode atrasar ou pular execuções agendadas em horários de pico.
 - `historico.csv` cresce a cada hora. O GitHub recusa arquivos acima de 100 MB, então vale arquivá-lo de tempos em tempos. O estado fica em outro arquivo e não se perde.
