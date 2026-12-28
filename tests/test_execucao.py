@@ -1,0 +1,168 @@
+"""Fluxo completo do programa, com coletores e envio simulados."""
+
+import csv
+import json
+import logging
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from src import main, notificacao
+from src.cliente_http import ClienteHTTP, FonteBloqueada
+from src.coletores.base import Coletor
+from src.config import ConfigInvalida, Fonte, carregar
+from src.modelos import Alerta, Oferta
+
+
+class Boa(Coletor):
+    nome = "boa"
+    preco = 5000
+
+    def coletar(self, produto):
+        return [Oferta(produto.nome, "Loja", self.preco, "https://x", "boa", "Título")]
+
+
+class Quebrada(Coletor):
+    nome = "quebrada"
+
+    def coletar(self, produto):
+        raise RuntimeError("defeito")
+
+
+class Bloqueada(Coletor):
+    nome = "bloqueada"
+
+    def coletar(self, produto):
+        raise FonteBloqueada("HTTP 403")
+
+
+@pytest.fixture
+def cenario(config, monkeypatch):
+    monkeypatch.setattr(main, "COLETORES", {c.nome: c for c in (Boa, Quebrada, Bloqueada)})
+    return replace(
+        config,
+        produtos=config.produtos[:1],
+        fontes=tuple(Fonte(n, True) for n in ("quebrada", "bloqueada", "boa")),
+    )
+
+
+def simular_envio(monkeypatch, sucesso):
+    enviados = []
+    monkeypatch.setattr(
+        main, "enviar", lambda textos, assunto: enviados.append(textos) or sucesso
+    )
+    return enviados
+
+
+def test_falha_de_uma_fonte_nao_derruba_as_outras(cenario, tmp_path, monkeypatch):
+    enviados = simular_envio(monkeypatch, True)
+    assert main.executar(cenario, tmp_path) == 0
+    assert len(enviados) == 1
+    linhas = list(csv.DictReader((tmp_path / "historico.csv").open(encoding="utf-8")))
+    assert [(x["loja"], x["preco_final"]) for x in linhas] == [("Loja", "5000.00")]
+
+    assert main.executar(cenario, tmp_path) == 0
+    assert len(enviados) == 1, "o mesmo alerta não pode ser repetido"
+
+
+def test_todas_as_fontes_com_erro_fazem_a_execucao_falhar(cenario, tmp_path):
+    assert main.executar(replace(cenario, fontes=cenario.fontes[:2]), tmp_path) == 1
+
+
+def test_alerta_nao_entregue_e_tentado_de_novo(cenario, tmp_path, monkeypatch):
+    simular_envio(monkeypatch, False)
+    assert main.executar(cenario, tmp_path) == 1
+    assert json.loads((tmp_path / "estado.json").read_text(encoding="utf-8"))["alertas"] == {}
+    enviados = simular_envio(monkeypatch, True)
+    assert main.executar(cenario, tmp_path) == 0
+    assert len(enviados) == 1
+
+
+def test_modo_de_teste_nao_envia_nem_grava(cenario, tmp_path, monkeypatch, capsys):
+    enviados = simular_envio(monkeypatch, True)
+    assert main.executar(cenario, tmp_path, teste=True) == 0
+    assert enviados == [] and list(tmp_path.iterdir()) == []
+    assert "Alertas que seriam enviados: 1" in capsys.readouterr().out
+
+
+def test_mensagem_tem_todos_os_campos():
+    oferta = Oferta("LOQ", "Amazon", 5899, "https://x", "amazon", "Notebook", 5399.9, "NOTE")
+    texto = notificacao.formatar(Alerta(oferta, 5500, ("cupom novo",)))
+    for trecho in ("LOQ", "Amazon", "R$ 5.899,00", "NOTE", "R$ 5.399,90", "R$ 100,10 abaixo", "https://x"):
+        assert trecho in texto
+
+
+AMBIENTE = {
+    "EMAIL_REMETENTE": "a@example.com",
+    "EMAIL_SENHA_APP": "abcd efgh",
+}
+
+
+class SmtpFalso:
+    enviados: list = []
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def login(self, usuario, senha):
+        assert (usuario, senha) == ("a@example.com", "abcdefgh")
+
+    def send_message(self, mensagem):
+        self.enviados.append(mensagem)
+
+
+def test_email_enviado_ao_proprio_remetente(monkeypatch):
+    monkeypatch.setattr(notificacao.smtplib, "SMTP_SSL", SmtpFalso)
+    assert notificacao.enviar(["Olá"], "Assunto", AMBIENTE) is True
+    assert SmtpFalso.enviados[0]["To"] == "a@example.com"
+
+
+def test_falha_no_envio_nao_vaza_a_senha(monkeypatch, caplog):
+    def falhar(*args, **kwargs):
+        raise ConnectionError("login recusado: abcdefgh abcd efgh")
+
+    monkeypatch.setattr(notificacao.smtplib, "SMTP_SSL", falhar)
+    with caplog.at_level(logging.DEBUG):
+        assert notificacao.enviar(["Olá"], "Assunto", AMBIENTE) is False
+    assert "abcd" not in caplog.text
+
+
+def test_sem_credenciais_nao_envia():
+    assert notificacao.enviar(["Olá"], "Assunto", {}) is False
+
+
+def test_robots_e_bloqueio_sao_respeitados(monkeypatch):
+    class Resposta:
+        def __init__(self, status, texto=""):
+            self.status_code, self.text, self.ok = status, texto, status < 400
+
+    acessos = []
+
+    def get(url, timeout):
+        acessos.append(url)
+        return Resposta(200, "User-agent: *\nDisallow: /privado") if "robots" in url else Resposta(403)
+
+    cliente = ClienteHTTP("teste", 0, 1)
+    monkeypatch.setattr(cliente._sessao, "get", get)
+    with pytest.raises(FonteBloqueada, match="robots"):
+        cliente.obter("https://x.test/privado/a")
+    with pytest.raises(FonteBloqueada, match="403"):
+        cliente.obter("https://x.test/publico")
+    assert acessos == ["https://x.test/robots.txt", "https://x.test/publico"]
+
+
+@pytest.mark.parametrize("alvo", ["cinco mil", "0", "null"])
+def test_config_com_preco_invalido(tmp_path: Path, alvo):
+    arquivo = tmp_path / "config.yaml"
+    arquivo.write_text(
+        f"produtos: [{{nome: A, preco_alvo: {alvo}, buscas: [a], obrigatorias: [a]}}]", encoding="utf-8"
+    )
+    with pytest.raises(ConfigInvalida, match="preco_alvo"):
+        carregar(arquivo)

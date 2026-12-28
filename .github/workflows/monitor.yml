@@ -1,0 +1,57 @@
+name: Monitor de preços
+
+on:
+  schedule:
+    # Minuto 17: o GitHub atrasa ou descarta mais execuções na hora cheia.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      testar_notificacao:
+        description: "Só enviar um e-mail de teste"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  monitorar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EMAIL_REMETENTE: ${{ secrets.EMAIL_REMETENTE }}
+      EMAIL_SENHA_APP: ${{ secrets.EMAIL_SENHA_APP }}
+      EMAIL_DESTINO: ${{ secrets.EMAIL_DESTINO }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Enviar e-mail de teste
+        if: ${{ inputs.testar_notificacao }}
+        run: python -m src.main --testar-notificacao
+
+      - name: Coletar e notificar
+        if: ${{ !inputs.testar_notificacao }}
+        run: python -m src.main
+
+      - name: Salvar histórico e estado
+        # Roda mesmo se a etapa anterior falhar, para não perder a coleta.
+        if: ${{ !cancelled() && !inputs.testar_notificacao }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -m "dados: coleta de $(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M')"
+          git pull --rebase
+          git push
