@@ -135,10 +135,16 @@ def test_fora_do_github_nao_envia():
     assert notificacao.enviar(["Olá"], "Título", {}) is False
 
 
-def test_assunto_resume_os_alertas():
-    alerta = Alerta(Oferta("LOQ", "Amazon", 5400, "https://x", "amazon", "Notebook"), 5500, ("m",))
-    assert notificacao.assunto([alerta]) == "LOQ: R$ 5.400,00 (Amazon)"
-    assert notificacao.assunto([alerta, alerta]) == "LOQ: R$ 5.400,00 (Amazon) e mais 1"
+def test_assunto_destaca_o_melhor_alerta():
+    def alerta(preco):
+        return Alerta(Oferta("LOQ", "Amazon", preco, "https://x", "amazon", "Notebook"), 5500, ("m",))
+
+    assert notificacao.assunto([alerta(5399)]) == "Promoção: LOQ, R$ 5.399 (R$ 101 abaixo do alvo)"
+    assert notificacao.assunto([alerta(7799.9)]) == "Promoção: LOQ, R$ 7.799,90 (R$ 2.299,90 acima do alvo)"
+    assert notificacao.assunto([alerta(5500)]) == "Promoção: LOQ, R$ 5.500 (igual ao alvo)"
+    assert notificacao.assunto([alerta(6000), alerta(5399), alerta(5800)]) == (
+        "Promoção: LOQ, R$ 5.399 (R$ 101 abaixo do alvo) e mais 2"
+    )
 
 
 def test_robots_e_bloqueio_sao_respeitados(monkeypatch):

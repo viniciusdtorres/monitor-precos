@@ -23,10 +23,15 @@ def reais(valor: float) -> str:
     return "R$ " + f"{valor:,.2f}".translate(str.maketrans(",.", ".,"))
 
 
+def _diferenca(alerta: Alerta) -> str:
+    valor = alerta.oferta.preco_final - alerta.preco_alvo
+    if not valor:
+        return "igual ao alvo"
+    return f"{reais(abs(valor))} {'abaixo' if valor < 0 else 'acima'} do alvo"
+
+
 def formatar(alerta: Alerta) -> str:
     o = alerta.oferta
-    diferenca = o.preco_final - alerta.preco_alvo
-    situacao = "abaixo" if diferenca < 0 else "acima"
     linhas = [
         f"{o.produto} ({', '.join(alerta.motivos)})",
         f"Anúncio: {o.titulo}",
@@ -34,18 +39,20 @@ def formatar(alerta: Alerta) -> str:
         f"Preço: {reais(o.preco) if o.preco is not None else 'só informado com cupom'}",
         f"Cupom: {o.cupom or 'nenhum'}",
         f"Preço final: {reais(o.preco_final)}",
-        "Diferença para o alvo: "
-        + (f"{reais(abs(diferenca))} {situacao}" if diferenca else "igual ao alvo")
-        + f" (alvo {reais(alerta.preco_alvo)})",
+        f"Diferença: {_diferenca(alerta)} ({reais(alerta.preco_alvo)})",
         f"Link: {o.link}",
     ]
     return "\n".join(linhas)
 
 
 def assunto(alertas: list[Alerta]) -> str:
-    """Título curto, que também vira o assunto do e-mail."""
-    o = alertas[0].oferta
-    titulo = f"{o.produto}: {reais(o.preco_final)} ({o.loja})"
+    """Título do aviso, que também vira o assunto do e-mail.
+
+    Com vários alertas, destaca o mais vantajoso em relação ao alvo.
+    """
+    melhor = min(alertas, key=lambda a: a.oferta.preco_final - a.preco_alvo)
+    o = melhor.oferta
+    titulo = f"Promoção: {o.produto}, {reais(o.preco_final)} ({_diferenca(melhor)})".replace(",00", "")
     return titulo if len(alertas) == 1 else f"{titulo} e mais {len(alertas) - 1}"
 
 

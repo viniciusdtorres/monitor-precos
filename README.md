@@ -21,7 +21,7 @@ Loja: Amazon
 Preço: R$ 8.199,00
 Cupom: R$ 400,00 na página
 Preço final: R$ 7.799,00
-Diferença para o alvo: R$ 2.299,00 acima (alvo R$ 5.500,00)
+Diferença: R$ 2.299,00 acima do alvo (R$ 5.500,00)
 Link: https://www.amazon.com.br/dp/B0B8Z8LHKX
 ```
 
