@@ -1,6 +1,7 @@
 """Ponto de entrada: coleta, avalia, notifica e registra.
 
     python -m src.main                       execução normal
+    python -m src.main --agendado            igual, mas sai se a última coleta for recente
     python -m src.main --teste               mostra no terminal, não envia nem grava
     python -m src.main --testar-notificacao  envia um e-mail de exemplo
 """
@@ -84,7 +85,13 @@ def mostrar(config: Config, resultados: list[Resultado]) -> None:
             print(f"  {fonte.nome}: desativada ({fonte.motivo})")
 
 
-def executar(config: Config, pasta_dados: Path, teste: bool = False) -> int:
+def executar(config: Config, pasta_dados: Path, teste: bool = False, agendado: bool = False) -> int:
+    if agendado and Estado.carregar(pasta_dados / "estado.json").coletou_ha_menos_de(
+        config.minutos_entre_coletas, agora()
+    ):
+        log.info("última coleta há menos de %g minutos, nada a fazer", config.minutos_entre_coletas)
+        return 0
+
     resultados = coletar(config)
     ofertas = [o for r in resultados for o in r.ofertas]
     for r in resultados:
@@ -117,8 +124,9 @@ def executar(config: Config, pasta_dados: Path, teste: bool = False) -> int:
             faltantes = [p.nome for p in config.produtos if completa and p.nome not in encontrados]
             regras.registrar(ofertas, alertas, estado, momento, faltantes)
         else:
-            # O estado fica como estava, então os alertas serão tentados na próxima hora.
+            # Os alertas não são registrados, então serão tentados na próxima coleta.
             log.error("%d alerta(s) sem entrega", len(alertas))
+        estado.ultima_coleta = momento.isoformat()
         estado.salvar(pasta_dados / "estado.json", momento)
         if not entregue:
             return 1
@@ -150,6 +158,7 @@ def main(argumentos: list[str] | None = None) -> int:
     grupo = parser.add_mutually_exclusive_group()
     grupo.add_argument("--teste", action="store_true", help="roda uma vez sem enviar nem gravar")
     grupo.add_argument("--testar-notificacao", action="store_true", help="envia um e-mail de teste")
+    grupo.add_argument("--agendado", action="store_true", help="sai se a última coleta for recente")
     opcoes = parser.parse_args(argumentos)
 
     # O terminal do Windows pode não usar UTF-8 e quebraria os acentos.
@@ -161,7 +170,12 @@ def main(argumentos: list[str] | None = None) -> int:
     if opcoes.testar_notificacao:
         return testar_notificacao()
     try:
-        return executar(carregar(RAIZ / "config.yaml"), RAIZ / "data", teste=opcoes.teste)
+        return executar(
+            carregar(RAIZ / "config.yaml"),
+            RAIZ / "data",
+            teste=opcoes.teste,
+            agendado=opcoes.agendado,
+        )
     except ConfigInvalida as erro:
         log.error("config.yaml: %s", erro)
         return 2

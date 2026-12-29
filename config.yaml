@@ -11,6 +11,7 @@ coleta:
   user_agent: "MonitorDePrecos/1.0 (projeto pessoal de monitoramento; baixa frequencia)"
   intervalo_segundos: 3        # espera entre requisições à mesma loja
   timeout_segundos: 30
+  minutos_entre_coletas: 50    # execuções automáticas antes disso não consultam as lojas
   idade_maxima_dias: 3         # ignora publicações antigas do Pelando e do Promobit
 
 alertas:

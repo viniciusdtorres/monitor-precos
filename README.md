@@ -106,6 +106,15 @@ Os alertas são enviados pelo [Resend](https://resend.com), que tem plano gratui
 
 As credenciais ficam só nos Secrets e nunca entram no código.
 
+## Despertador externo (opcional)
+
+O agendamento do GitHub não tem garantia de horário. Um serviço gratuito como o [cron-job.org](https://cron-job.org) pode acionar o monitor também, a cada 15 minutos. O programa só consulta as lojas se a última coleta tiver mais de 50 minutos (`minutos_entre_coletas`), então os dois agendamentos não se somam.
+
+- **Token:** no GitHub, crie um *fine-grained token* só para este repositório, com a permissão **Actions: Read and write**. Ele fica apenas no serviço externo.
+- **Endereço (POST):** `https://api.github.com/repos/SEU_USUARIO/monitor-precos/actions/workflows/monitor.yml/dispatches`
+- **Cabeçalhos:** `Authorization: Bearer SEU_TOKEN` e `Accept: application/vnd.github+json`
+- **Corpo:** `{"ref": "main", "inputs": {"agendado": "true"}}`
+
 ## Adicionar um produto
 
 Acrescente um bloco em `produtos`, no `config.yaml`:
@@ -127,7 +136,7 @@ Depois rode o modo `--teste` para ver o que passa pelo filtro. Para desligar uma
 ## Consumo do GitHub Actions
 
 - **Repositório público:** os executores padrão são gratuitos.
-- **Repositório privado:** o plano gratuito inclui o equivalente a 2.000 minutos por mês em Linux. São cerca de 730 execuções por mês; estimando de 2 a 3 minutos cada, dá entre 1.500 e 2.200 minutos, o que pode passar do limite.
+- **Repositório privado:** o plano gratuito inclui o equivalente a 2.000 minutos por mês em Linux. São cerca de 730 coletas por mês; estimando de 2 a 3 minutos cada, dá entre 1.500 e 2.200 minutos, sem contar as tentativas que saem sem coletar. Isso passa do limite.
 
 ## Limitações
 
@@ -138,6 +147,6 @@ Depois rode o modo `--teste` para ver o que passa pelo filtro. Para desligar uma
 - O preço não inclui frete, e cupons podem ter condições próprias. Confira no carrinho.
 - No Pelando e no Promobit, se ativados, o preço é o informado por quem publicou, normalmente sem o valor original.
 - O Promobit mostra só as publicações mais recentes de cada categoria.
-- O GitHub pode atrasar ou pular execuções agendadas em horários de pico.
+- O GitHub pode atrasar ou pular execuções agendadas. Por isso há quatro tentativas por hora, e o despertador externo é recomendado.
 - `historico.csv` cresce a cada hora. O GitHub recusa arquivos acima de 100 MB, então vale arquivá-lo de tempos em tempos. O estado fica em outro arquivo e não se perde.
 - Os termos de uso das lojas podem restringir coleta automatizada. O projeto é para uso pessoal e de baixa frequência.

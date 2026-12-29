@@ -55,6 +55,7 @@ class Config:
     intervalo_segundos: float
     timeout_segundos: float
     idade_maxima_dias: int
+    minutos_entre_coletas: float
     regras: Regras
 
 
@@ -114,5 +115,6 @@ def carregar(caminho: Path) -> Config:
         intervalo_segundos=float(coleta.get("intervalo_segundos", 3)),
         timeout_segundos=float(coleta.get("timeout_segundos", 30)),
         idade_maxima_dias=int(coleta.get("idade_maxima_dias", 3)),
+        minutos_entre_coletas=float(coleta.get("minutos_entre_coletas", 50)),
         regras=_regras(dados.get("alertas") or {}),
     )

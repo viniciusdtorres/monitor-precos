@@ -79,12 +79,14 @@ class Estado:
     menores:  menor preço já registrado de cada produto
     cupons:   última vez em que cada produto + loja + cupom foi visto
     ausentes: desde quando cada produto está sem nenhuma oferta
+    ultima_coleta: quando as lojas foram consultadas pela última vez
     """
 
     alertas: dict[str, dict[str, Any]] = field(default_factory=dict)
     menores: dict[str, float] = field(default_factory=dict)
     cupons: dict[str, str] = field(default_factory=dict)
     ausentes: dict[str, str] = field(default_factory=dict)
+    ultima_coleta: str = ""
 
     @classmethod
     def carregar(cls, caminho: Path) -> Estado:
@@ -93,7 +95,13 @@ class Estado:
         dados = json.loads(caminho.read_text(encoding="utf-8") or "{}")
         estado = cls(**{c: dados.get(c, {}) for c in ("alertas", "menores", "cupons", "ausentes")})
         estado.alertas = _alertas_atuais(estado.alertas)
+        estado.ultima_coleta = dados.get("ultima_coleta", "")
         return estado
+
+    def coletou_ha_menos_de(self, minutos: float, agora: datetime) -> bool:
+        if not self.ultima_coleta:
+            return False
+        return agora - datetime.fromisoformat(self.ultima_coleta) < timedelta(minutes=minutos)
 
     def salvar(self, caminho: Path, agora: datetime) -> None:
         self._descartar_antigos(agora)

@@ -4,6 +4,7 @@ import csv
 import json
 import logging
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -91,6 +92,22 @@ def test_falta_de_estoque_so_vale_em_coleta_sem_erros(cenario, tmp_path, monkeyp
     assert ausentes() == {}
     main.executar(replace(cenario, fontes=cenario.fontes[2:]), tmp_path)
     assert list(ausentes()) == [cenario.produtos[0].nome]
+
+
+def test_execucao_agendada_espera_o_intervalo(cenario, tmp_path, monkeypatch):
+    simular_envio(monkeypatch, True)
+    inicio = main.agora()
+
+    def coletas(minutos, agendado=True):
+        monkeypatch.setattr(main, "agora", lambda: inicio + timedelta(minutes=minutos))
+        assert main.executar(cenario, tmp_path, agendado=agendado) == 0
+        return len((tmp_path / "historico.csv").read_text(encoding="utf-8").splitlines()) - 1
+
+    assert coletas(0) == 1, "sem coleta anterior, coleta"
+    assert coletas(49) == 1
+    assert coletas(49, agendado=False) == 2, "a execução manual sempre coleta"
+    assert coletas(60) == 2, "a coleta manual também conta para o intervalo"
+    assert coletas(99) == 3
 
 
 def test_modo_de_teste_nao_envia_nem_grava(cenario, tmp_path, monkeypatch, capsys):

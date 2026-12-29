@@ -2,12 +2,17 @@ name: Monitor de preços
 
 on:
   schedule:
-    # Minuto 17: o GitHub atrasa ou descarta mais execuções na hora cheia.
-    - cron: "17 * * * *"
+    # O GitHub atrasa ou descarta execuções. São quatro chances por hora, e o
+    # programa só consulta as lojas se a última coleta não for recente.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       testar_notificacao:
         description: "Só enviar um e-mail de teste"
+        type: boolean
+        default: false
+      agendado:
+        description: "Não coletar se a última coleta for recente (usado pelo despertador externo)"
         type: boolean
         default: false
 
@@ -27,6 +32,9 @@ jobs:
       EMAIL_DESTINO: ${{ secrets.EMAIL_DESTINO }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Sem isto, uma execução que esperou na fila leria o estado antigo.
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v7
         with:
@@ -41,7 +49,7 @@ jobs:
 
       - name: Coletar e notificar
         if: ${{ !inputs.testar_notificacao }}
-        run: python -m src.main
+        run: python -m src.main ${{ (github.event_name == 'schedule' || inputs.agendado) && '--agendado' || '' }}
 
       - name: Salvar histórico e estado
         # Roda mesmo se a etapa anterior falhar, para não perder a coleta.
